@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Parking Dashboard + Grafik</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <style>
+        /* --- CSS STYLING --- */
+        body { font-family: 'Poppins', sans-serif; background: #ecf0f1; display: flex; flex-direction: column; align-items: center; min-height: 100vh; margin: 0; color: #333; padding: 20px; }
+        h2 { color: #2c3e50; margin-bottom: 5px; text-transform: uppercase; letter-spacing: 1px; }
+        
+        .main-container { max-width: 800px; width: 100%; display: flex; flex-direction: column; gap: 20px; }
+
+        /* HEADER INFO */
+        .info-panel { display: flex; justify-content: space-between; gap: 15px; flex-wrap: wrap; }
+        .info-box { flex: 1; background: #34495e; color: white; padding: 15px; border-radius: 12px; text-align: center; box-shadow: 0 4px 6px rgba(0,0,0,0.1); min-width: 140px; }
+        .info-box h3 { margin: 0; font-size: 0.9rem; font-weight: 300; opacity: 0.8; }
+        .info-box span { font-size: 1.5rem; font-weight: 700; color: #f1c40f; }
+
+        /* AREA PARKIR */
+        .parking-area { display: flex; gap: 15px; justify-content: center; flex-wrap: wrap; }
+        .card { background: white; width: 100px; padding: 20px 10px; border-radius: 15px; box-shadow: 0 5px 15px rgba(0,0,0,0.05); text-align: center; position: relative; overflow: hidden; transition: transform 0.3s ease; flex: 1; min-width: 100px; max-width: 150px; }
+        .card:hover { transform: translateY(-5px); }
+        .card::before { content:''; position:absolute; top:0; left:0; width:100%; height:6px; background: #bdc3c7; transition: background 0.5s; }
+        
+        /* Warna Status */
+        .card.free::before { background: #2ecc71; }
+        .card.occupied::before { background: #e74c3c; }
+        .icon { font-size: 2.5rem; margin-bottom: 10px; display: block; }
+        .slot-name { font-size: 1rem; font-weight: 600; color: #7f8c8d; }
+        .status-text { font-size: 1.1rem; font-weight: bold; margin-top: 5px; }
+        .text-free { color: #27ae60; }
+        .text-occupied { color: #c0392b; }
+
+        /* MONITORING GERBANG */
+        .gate-panel { background: white; padding: 20px; border-radius: 15px; box-shadow: 0 5px 15px rgba(0,0,0,0.05); display: flex; flex-direction: column; gap: 15px; }
+        .gate-header { border-bottom: 2px solid #ecf0f1; padding-bottom: 10px; margin-bottom: 5px; font-weight: 600; color: #2c3e50; }
+        .sensor-grid { display: flex; gap: 20px; justify-content: space-around; flex-wrap: wrap; }
+        .sensor-item { text-align: center; flex: 1; }
+        .sensor-value { font-size: 1.8rem; font-weight: 700; color: #2980b9; }
+        .sensor-label { font-size: 0.85rem; color: #7f8c8d; }
+        .gate-status-box { padding: 15px; border-radius: 10px; color: white; font-weight: bold; text-align: center; transition: background 0.5s; margin-top: 10px; }
+        .gate-open { background: #27ae60; box-shadow: 0 4px 10px rgba(39, 174, 96, 0.3); }
+        .gate-closed { background: #c0392b; box-shadow: 0 4px 10px rgba(192, 57, 43, 0.3); }
+
+        /* AREA GRAFIK (BARU) */
+        .chart-container {
+            background: white; padding: 20px; border-radius: 15px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.05);
+            margin-top: 20px;
+        }
+
+        .status-bar { margin-top: 30px; text-align: center; font-size: 0.85rem; color: #7f8c8d; }
+    </style>
+</head>
+<body>
+
+    <div class="main-container">
+        <div style="text-align: center;">
+            <h2>🅿️ Smart Parking System</h2>
+            <div style="color: #95a5a6; font-size: 0.9rem;">Monitoring Slot & Grafik Penggunaan</div>
+        </div>
+
+        <div class="info-panel">
+            <div class="info-box">
+                <h3>Slot Terisi</h3>
+                <span id="slot-counter">...</span>
+            </div>
+            <div class="info-box" style="background: #8e44ad;">
+                <h3>Total Slot</h3>
+                <span>3</span>
+            </div>
+        </div>
+
+        <div class="parking-area">
+            <div id="card-1" class="card"><span class="icon">🚗</span><div class="slot-name">SLOT 1</div><div id="status-1" class="status-text">...</div></div>
+            <div id="card-2" class="card"><span class="icon">🚗</span><div class="slot-name">SLOT 2</div><div id="status-2" class="status-text">...</div></div>
+            <div id="card-3" class="card"><span class="icon">🚗</span><div class="slot-name">SLOT 3</div><div id="status-3" class="status-text">...</div></div>
+        </div>
+
+        <div class="gate-panel">
+            <div class="gate-header">📡 Status Gerbang</div>
+            <div class="sensor-grid">
+                <div class="sensor-item">
+                    <i class="fas fa-sign-in-alt" style="color: #e67e22;"></i>
+                    <div class="sensor-label">Depan (Masuk)</div>
+                    <div id="dist-in" class="sensor-value">-- cm</div>
+                </div>
+                <div class="sensor-item">
+                    <i class="fas fa-sign-out-alt" style="color: #e67e22;"></i>
+                    <div class="sensor-label">Dalam (Keluar)</div>
+                    <div id="dist-out" class="sensor-value">-- cm</div>
+                </div>
+            </div>
+            <div id="gate-box" class="gate-status-box gate-closed">
+                <i id="gate-icon" class="fas fa-door-closed"></i> <span id="gate-text">GERBANG TERTUTUP</span>
+            </div>
+        </div>
+
+        <div class="chart-container">
+            <div class="gate-header">📈 Grafik Penggunaan Real-time</div>
+            <canvas id="parkingChart" height="100"></canvas>
+        </div>
+
+    </div>
+
+    <div class="status-bar">
+        Status: <span id="conn-status" style="font-weight: bold; color: orange;">Menghubungkan...</span>
+    </div>
+
+    <script>
+        // --- KONFIGURASI ANTARES ---
+        const ACCESS_KEY  = '6caad8bd9724e6bd:808fa25b798a3774'; 
+        const APP_NAME    = 'SmartParking'; 
+        const DEVICE_NAME = 'SmartParking';   
+        const BASE_URL    = 'http://platform-iot.unnes.ac.id/~/antares-cse/antares-id';
+
+        // --- 3. INISIALISASI GRAFIK ---
+        const ctx = document.getElementById('parkingChart').getContext('2d');
+        const parkingChart = new Chart(ctx, {
+            type: 'line', // Jenis grafik garis
+            data: {
+                labels: [], // Waktu (Jam:Menit:Detik)
+                datasets: [{
+                    label: 'Jumlah Mobil Terparkir',
+                    data: [], // Data jumlah mobil
+                    borderColor: '#3498db',
+                    backgroundColor: 'rgba(52, 152, 219, 0.2)',
+                    borderWidth: 2,
+                    tension: 0.3, // Garis melengkung halus
+                    fill: true
+                }]
+            },
+            options: {
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        max: 3, // Maksimal sumbu Y adalah 3 (Total slot)
+                        ticks: { stepSize: 1 } // Langkah angka bulat (1, 2, 3)
+                    }
+                },
+                animation: { duration: 0 } // Matikan animasi agar tidak berat saat update cepat
+            }
+        });
+
+        function hexToString(hex) {
+            let str = '';
+            for (let i = 0; i < hex.length; i += 2) {
+                str += String.fromCharCode(parseInt(hex.substr(i, 2), 16));
+            }
+            return str;
+        }
+
+        async function getData() {
+            const statusEl = document.getElementById('conn-status');
+            const url = `${BASE_URL}/${APP_NAME}/${DEVICE_NAME}/la`;
+
+            try {
+                const response = await fetch(url, {
+                    method: 'GET',
+                    headers: { 'X-M2M-Origin': ACCESS_KEY, 'Content-Type': 'application/json;ty=4', 'Accept': 'application/json' }
+                });
+
+                if (!response.ok) throw new Error(`HTTP Error`);
+                const result = await response.json();
+                let rawCon = String(result['m2m:cin'].con);
+                let finalData = rawCon;
+
+                if (rawCon.trim().startsWith('{')) {
+                    try {
+                        const parsedObj = JSON.parse(rawCon);
+                        if (parsedObj.data) finalData = parsedObj.data;
+                    } catch (e) {}
+                }
+
+                if (!finalData.includes(',')) {
+                    let converted = hexToString(finalData);
+                    if (converted.includes(',')) finalData = converted;
+                }
+
+                // Parse CSV
+                let dataParts = finalData.split(','); 
+
+                if (dataParts.length >= 6) {
+                    // Update UI Parkir
+                    updateSlotUI('1', dataParts[0]);
+                    updateSlotUI('2', dataParts[1]);
+                    updateSlotUI('3', dataParts[2]);
+
+                    // Hitung Terisi
+                    let filled = 0;
+                    if(dataParts[0] == '1') filled++;
+                    if(dataParts[1] == '1') filled++;
+                    if(dataParts[2] == '1') filled++;
+                    document.getElementById('slot-counter').innerText = `${filled} / 3`;
+
+                    // Update Sensor & Gerbang
+                    document.getElementById('dist-in').innerText = `${dataParts[3]} cm`;
+                    document.getElementById('dist-out').innerText = `${dataParts[4]} cm`;
+                    updateGateUI(dataParts[5]);
+
+                    // --- 4. UPDATE GRAFIK ---
+                    updateChart(filled);
+                }
+
+                statusEl.innerText = "● Live Data";
+                statusEl.style.color = "#2ecc71";
+
+            } catch (error) {
+                console.error(error);
+                statusEl.innerText = "Koneksi Terputus / Error";
+                statusEl.style.color = "red";
+            }
+        }
+
+        // --- FUNGSI UPDATE GRAFIK ---
+        function updateChart(filledCount) {
+            const now = new Date();
+            const timeLabel = now.toLocaleTimeString(); // Jam:Menit:Detik
+
+            // Tambahkan data baru
+            parkingChart.data.labels.push(timeLabel);
+            parkingChart.data.datasets[0].data.push(filledCount);
+
+            // Batasi data agar grafik tidak terlalu panjang (misal max 20 poin)
+            if (parkingChart.data.labels.length > 150) {
+                parkingChart.data.labels.shift(); // Hapus data paling kiri (lama)
+                parkingChart.data.datasets[0].data.shift();
+            }
+
+            parkingChart.update(); // Render ulang grafik
+        }
+
+        function updateSlotUI(slotNum, val) {
+            const card = document.getElementById(`card-${slotNum}`);
+            const text = document.getElementById(`status-${slotNum}`);
+            card.classList.remove('free', 'occupied');
+            text.classList.remove('text-free', 'text-occupied');
+
+            if (val == '1') { 
+                card.classList.add('occupied');
+                text.classList.add('text-occupied');
+                text.innerHTML = "TERISI <i class='fas fa-times-circle'></i>";
+            } else { 
+                card.classList.add('free');
+                text.classList.add('text-free');
+                text.innerHTML = "KOSONG <i class='fas fa-check-circle'></i>";
+            }
+        }
+
+        function updateGateUI(state) {
+            const gateBox = document.getElementById('gate-box');
+            const gateText = document.getElementById('gate-text');
+            const gateIcon = document.getElementById('gate-icon');
+            gateBox.classList.remove('gate-open', 'gate-closed');
+            gateIcon.classList.remove('fa-door-open', 'fa-door-closed');
+
+            if (state == '1') { 
+                gateBox.classList.add('gate-open');
+                gateText.innerText = "GERBANG TERBUKA";
+                gateIcon.classList.add('fa-door-open');
+            } else {
+                gateBox.classList.add('gate-closed');
+                gateText.innerText = "GERBANG TERTUTUP";
+                gateIcon.classList.add('fa-door-closed');
+            }
+        }
+
+        getData();
+        setInterval(getData, 1000); 
+    </script>
+</body>
+</html>
